@@ -1,0 +1,38 @@
+# Builds lab.qnative.site from quantag/qnative (folder lab) and publishes it with
+# GitHub Pages. quantag/qnative is public, so no token is needed. Runs on every push here, by hand, and every hour,
+# so changes merged into quantag/qnative appear within the hour.
+name: deploy
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    - cron: "17 * * * *"
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      # quantag/qnative is a SHA-256 repository, which actions/checkout cannot fetch: clone it directly
+      - name: Sources
+        run: git clone --depth 1 https://github.com/quantag/qnative.git .
+      - name: Build
+        run: python3 lab/build.py
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: lab/site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
